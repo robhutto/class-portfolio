@@ -1,0 +1,201 @@
+# R Markdown Report
+
+## Introduction
+
+This assignment was the first using R Markdown. We ran basic summary analyses and created simple visualizations.
+
+## Abilities Assessed:
+
+Data acquisition
+
+Data cleaning and transformation
+
+Exploratory data analysis
+
+Data visualization
+
+Reproducible reporting in R Markdown
+
+::: callout-note
+## Assignment Context
+
+This was my first experience creating a reproducible research document. The focus was on establishing foundational skills in data acquisition, cleaning, and visualization using R Markdown.
+:::
+
+## Assignment
+
+Data source: [NYC Open Data Portal — NYPD Shooting Incident Data (Historic)](https://data.cityofnewyork.us/Public-Safety/NYPD-Shooting-Incident-Data-Historic/833y-fsy8)
+
+Let's retrieve the data.
+
+```{r}
+#| label: setup-libraries
+#| message: false
+#| warning: false
+
+library(tidyverse)
+library(lubridate)
+library(stringr)
+library(tidyr)
+library(ggplot2)
+library(httr)
+library(jsonlite)
+library(knitr)
+library(dplyr)
+```
+
+```{r}
+#| label: data-ingest
+#| message: false
+#| warning: false
+
+endpoint <- "https://data.cityofnewyork.us/resource/833y-fsy8.json"
+
+resp <- httr::GET(
+  endpoint,
+  query = list(
+    "$select" = paste(
+      c("occur_date","occur_time","boro","precinct",
+        "perp_race","vic_race","vic_sex","longitude","latitude"),
+      collapse = ","
+    ),
+    "$limit" = 30000,
+    "$order" = "occur_date DESC"
+  )
+)
+httr::stop_for_status(resp)
+
+txt <- httr::content(resp, as = "text", encoding = "UTF-8")
+shooting_data <- jsonlite::fromJSON(txt, flatten = TRUE)
+names(shooting_data) <- make.names(names(shooting_data), unique = TRUE)
+```
+
+::: callout-tip
+## Data Limitation
+
+The dataset was limited to 30,000 records to ensure reasonable processing time while still providing a representative sample of shooting incidents.
+:::
+
+Let's make all boroughs in the dataset lowercase. Let's also turn the 'occur_time' column into three columns to separate the hour, minute, and second the shooting occurred. This will help us determine whether the shooting occurred in the morning, afternoon, or evening.
+
+```{r}
+#| label: data-cleaning
+
+shooting_data <- shooting_data %>%
+  mutate(boro = str_to_lower(boro))
+
+shooting_data <- shooting_data %>% 
+  separate(
+    col = occur_time, 
+    into = c("Hour","Minute","Second"),
+    sep = ":"
+  )
+
+shooting_data <- shooting_data %>%
+  mutate(time_of_day = case_when(
+    Hour >= 4 & Hour < 12 ~ "Morning",
+    Hour >= 12 & Hour < 20 ~ "Afternoon",
+    Hour >= 20 | Hour < 4 ~ "Night"
+  ))
+
+shooting_data <- shooting_data %>%
+  mutate(
+    Hour_num = as.numeric(Hour),   
+    time_of_day = case_when(
+      Hour_num >= 4  & Hour_num < 12 ~ "Morning",
+      Hour_num >= 12 & Hour_num < 20 ~ "Afternoon",
+      TRUE ~ "Night"   
+    ),
+    time_of_day = factor(time_of_day, levels = c("Morning", "Afternoon", "Night"))
+  )
+```
+
+Here's some basic insights into the data. You can see which borough had the most shootings in raw numbers and in percentage. We can also see which precincts had the most shootings.
+
+```{r}
+#| label: exploratory-analysis
+
+shooting_data %>%
+  count(boro) 
+
+shooting_data %>% 
+  count(boro) %>% 
+  mutate(pct = n / sum(n) * 100)
+
+shooting_data %>%
+  count(precinct) %>%
+  arrange(desc(n)) %>%
+  head(10)
+
+shooting_data %>%
+  filter(boro == "brooklyn") %>%
+  count(precinct) %>%
+  arrange(desc(n)) %>%
+  head(10)
+```
+
+## Visualizations
+
+Feast your eyes on this table and these incredible graphs.
+
+```{r}
+#| label: tbl-time-of-day
+#| tbl-cap: "Distribution of shooting incidents by time of day"
+
+tod_summary <- shooting_data %>%
+  count(time_of_day, name = "n") %>%
+  mutate(pct = round(100 * n / sum(n), 1))
+
+knitr::kable(
+  tod_summary,
+  col.names = c("Time of Day", "Count", "Percent")
+)
+```
+
+```{r}
+#| label: fig-shootings-by-time
+#| fig-cap: "Total shooting incidents across different times of day"
+
+ggplot(shooting_data, aes(x = time_of_day, fill = time_of_day)) +
+  geom_bar() +
+  labs(
+    title = "Shootings by Time of Day",
+    x = "Time",
+    y = "# of Shootings"
+  )
+```
+
+```{r}
+#| label: fig-shootings-by-borough-time
+#| fig-cap: "Shooting incidents by time of day, separated by NYC borough"
+#| fig-width: 10
+#| fig-height: 6
+
+ggplot(shooting_data, aes(x = time_of_day, fill = boro)) +
+  geom_bar(position = "dodge") +
+  facet_wrap(~ boro) +
+  labs(
+    title = "Shootings by Time of Day Across Boroughs",
+    x = "Time",
+    y = "# of Shootings",
+    fill = "Borough"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    axis.title = element_text(size = 14),
+    axis.text = element_text(size = 12),
+    strip.text = element_text(face = "bold", size = 13)
+  ) +
+  scale_fill_brewer(palette = "Set1")
+```
+
+::: callout-important
+## Pattern Observation
+
+Shooting incidents show a clear temporal pattern, with the majority occurring during nighttime hours across all NYC boroughs. This pattern held consistently when examining borough-level data.
+:::
+
+## Reflection
+
+Honestly, I'm not certain how I plan to use R markdown to aid my thesis research. Assuming I will be publishing research in the future, it could help me organize my data, codes, analyses, and visuals all in one place that I can upload as supplementary material in a way that supports open science practices. R markdown may be helpful to save future analyses and visual creation processes on. This may prevent me from having to re-analyze and re-create visuals in the future.

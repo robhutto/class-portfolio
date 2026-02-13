@@ -1,0 +1,220 @@
+# Midterm
+
+## Introduction
+This was our take-home midterm assignment. We analyzed data from data from "Dr. Matthew Walker’s sleep lab" to determine which exercise type best improves sleep quality and duration.
+
+## Abilities Assessed: 
+Data preparation and cleaning
+
+Feature engineering
+
+Exploratory data analysis
+
+Statistical inference
+
+Interpretation of statistical results
+
+Reproducible research practices
+
+Scientific communication
+
+
+```{r packages, include=FALSE}
+library(tidyverse)
+library(readxl)
+library(knitr)
+library(dplyr)
+library(ggplot2)
+library(httr)
+library(jsonlite)
+library(supernova)
+library(AICcmodavg)
+library(mosaic)
+library(stringr)
+library(janitor)
+
+participant_info <- read_excel("midterm_sleep_exercise.xlsx",
+                               sheet = "participant_info_midterm")
+
+sleep_data <- read_excel("midterm_sleep_exercise.xlsx",
+                         sheet = "sleep_data_midterm")
+head(participant_info)
+head(sleep_data)
+```
+
+## MERGE & BASE CLEANING
+
+Let's lowercase and standardize the format of the column names so they are easier to work with. We also need to clean the data inputs, since there are many typos in the sex and exercise_group columns. The participants' group corresponds nicely with their ID numbers, with P001-P025 in one group, P026-P050 in the next, and so on. For sex, if there is an F included anywhere in the cell, they are considered female. If not, they are considered male.  
+```{r data-merging}
+participant_info_clean <- participant_info %>%
+  clean_names()
+
+sleep_data_clean <- sleep_data %>%
+  clean_names()
+
+colnames(participant_info_clean)
+colnames(sleep_data_clean)
+
+participant_info_clean <- participant_info_clean %>%
+  mutate(
+    id_num = parse_number(id),
+    exercise_group = case_when(
+      id_num <= 25 ~ "None",
+      id_num >= 26 & id_num <= 50 ~ "Cardio",
+      id_num >= 51 & id_num <= 75 ~ "Weights",
+      TRUE ~ "Cardio_and_Weights"
+    ),
+    sex = ifelse(
+      str_detect(str_to_upper(sex), "F"),
+      "Female",
+      "Male"
+    )
+  )
+
+unique(participant_info_clean$exercise_group)
+unique(participant_info_clean$sex)
+
+midterm_data <- participant_info_clean %>%
+  left_join(sleep_data_clean, by = "id")
+
+head(midterm_data)
+```
+## CREATE DERIVED VARIABLES
+
+The two datasets are now merged, but there are still issues with the data. The pre_sleep column is filled with unnecessary characters. Let's eliminate those extra characters, and make sure the numbers make sense. After we prepare this, we can create the sleep_difference variable. Some participants' pre or post intervention sleep data were missing, so we removed these rows for the final cleaned datasets. We were also tasked to divide participants into two age groups (under 40y/o and over 40y/o). 
+
+```{r prep-data}
+midterm_data_clean <- midterm_data %>% 
+  mutate(pre_sleep = parse_number(pre_sleep))
+
+midterm_data_clean <- midterm_data_clean %>%
+  mutate(pre_sleep = abs(pre_sleep))
+
+midterm_data_clean <- midterm_data_clean %>%
+  mutate(
+    sleep_difference = post_sleep - pre_sleep
+  )
+
+midterm_data_clean <- midterm_data_clean %>% 
+  mutate(agegroup2 = case_when(
+    age < 40 ~ "<40",
+    age >= 40 ~ ">40"
+  ))
+
+sum(is.na(midterm_data_clean$sleep_difference))
+
+midterm_data_clean <- midterm_data_clean %>%
+  filter(!is.na(sleep_difference))
+
+midterm_data_clean <- midterm_data_clean %>%
+  mutate(
+    sleep_difference = post_sleep - pre_sleep
+  )
+
+glimpse(midterm_data_clean)
+```
+
+## DESCRIPTIVE STATISTICS
+
+Let's look at the descriptive statistics. 
+
+```{r descriptives}
+favstats(midterm_data_clean$sleep_difference)
+favstats(midterm_data_clean$sleep_efficiency)
+
+favstats(sleep_difference ~ exercise_group, data = midterm_data_clean) %>%
+  kable(digits = 2, caption = "Descriptive Statistics for Sleep Difference by Exercise Group")
+
+favstats(sleep_efficiency ~ exercise_group, data = midterm_data_clean) %>%
+  kable(digits = 2, caption = "Descriptive Statistics for Sleep Efficiency by Exercise Group")
+```
+
+## VISUALIZATIONS
+
+Hey Dr. Walker. Matty boy. Check this out. This should give us a clear idea of which groups are showing the best sleep outcomes.
+```{r visuals}
+ggplot(midterm_data_clean, aes(x = exercise_group, y = sleep_difference, fill = exercise_group)) +
+  geom_boxplot() +
+  labs(
+    title = "Sleep Difference by Exercise Group", 
+    x = "Exercise Group", 
+    y = "Change in Sleep (hours)"
+  )  + theme_minimal()
+
+ggplot(midterm_data_clean, aes(x = exercise_group, y = sleep_efficiency, fill = exercise_group)) +
+  geom_boxplot() +
+  labs(
+    title = "Sleep Efficiency by Exercise Group", 
+    x = "Exercise Group", 
+    y = "Sleep Efficiency (%)"
+  )  + theme_minimal()
+ 
+
+ggplot(midterm_data_clean, aes (x = sleep_difference, y = sleep_efficiency)) +
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(
+    x = "Sleep Difference (hours)",
+    y = "Sleep Efficiency (%)"
+  )  + theme_minimal()
+
+```
+
+## T-TESTS
+
+Let's see if there any significant differences based on sex or age group. 
+
+```{r t-test1}
+t_test_sex <- t.test(sleep_difference ~ sex, data = midterm_data_clean)
+t_test_sex
+```
+Female mean sleep difference = .78 hours.
+Male mean sleep difference = .55 hours.
+t(77.65) = 1.58, p = .12; difference between means is NOT significant. 
+
+```{r t-test2}
+t_test_agegroup2 <- t.test(sleep_difference ~ agegroup2, data = midterm_data_clean)
+t_test_agegroup2
+```
+Under 40 year olds' mean sleep difference = .64 hours.
+Over 40 year olds' mean sleep difference = .84 hours.
+t(36.66) = -1.37, p = .18; difference between means is NOT significant. 
+
+## ANOVAS + POST-HOCS
+### TASK:
+ANOVA A: Sleep_Difference ~ Exercise_Group
+ANOVA B: Sleep_Efficiency ~ Exercise_Group
+For each, report F, df, p, and an effect-size comment, and PRE via supernova
+HINT: Run supernova() after each ANOVA to obtain PRE (effect size).
+Run TukeyHSD() on each ANOVA and interpret pairwise differences
+(Which groups are significantly different? Who “wins”?)
+
+```{r anova1}
+anova_a <- aov(sleep_difference ~ exercise_group, data = midterm_data_clean)
+summary(anova_a)
+supernova(anova_a)
+TukeyHSD(anova_a)
+```
+1. All exercise groups showed significant improvements in sleep duration. 
+2. Cardio, Cardio + Weights, and Weights groups (respectively) showed the largest improvements in sleep duration compared to no exercise.
+3. Amongst exercise groups, Cardio improved sleep duration more than Weights. 
+4. Weights did not differ significantly from Cardio + Weights. Cardio did not differ significantly from Cardio + Weights. 
+
+```{r anova2}
+anova_b <- aov(sleep_efficiency ~ exercise_group, data = midterm_data_clean)
+summary(anova_b)
+supernova(anova_b)
+TukeyHSD(anova_b)
+```
+1. Overall, Cardio + Weights yielded the best sleep efficiency outcomes. 
+2. Cardio + Weights group had significantly better sleep efficiency than the None group and Weights group. No difference between Cardio + Weights and Cardio groups. 
+3. Surprisingly, neither the Weights or Cardio groups showed significance for improvements in sleep efficiency compared to the None group. However, the Cardio group's improvements in sleep efficiency compared to the None group were nearly significant (p=.057).
+
+## SYNTHESIS & RECOMMENDATION
+
+The ANOVA for exercise group on sleep duration was significant (F(3,82)=15.72, p=.000) and accounted for about 37% of the variance in sleep duration (PRE = .37). Similarly, the ANOVA for exercise group on sleep efficiency was significant (F(3,82)=5.93, p=.001) and accounted for about 18% of the variance in sleep efficiency. These ANOVA results show that the exercise intervention did, in fact, produce significant changes in both sleep outcomes. Considering both outcomes, the cardio + weights regimen was the most beneficial overall. However, people who did any kind of exercise generally showed better sleep outcomes than those who did not exercise. If you are someone who can only take on one form of exercise (cardio OR weights), cardio may be slightly preferable to weights, particularly for increasing sleep duration (Tukey p=.028). 
+
+## REFLECTION
+
+The most challenging part was preparing the data for analysis. This included cleaning the unnecessary characters in the pre_sleep, sex, and exercise_group columns. It felt like there were many methods I could have gone with, but I felt that my solutions ended up being efficient and relatively simple. I felt most confident about the actual statistical tests. These are easy to run and interpret, and they require little-to-no creative problem-solving. In the future, I'd like to improve my familiarity with reporting my processes in R Markdown, since there is plenty of room to make this report cleaner and more aesthetic. 
+

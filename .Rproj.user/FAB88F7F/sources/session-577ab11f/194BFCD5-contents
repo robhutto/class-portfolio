@@ -1,0 +1,167 @@
+# NBA Analytics
+
+## Introduction
+The NBA season is about to begin, and you’ve just been hired as a Data Analyst for the National Basketball Association. Commissioner Adam Silver wants insights into last year’s team performances — specifically, how offensive and defensive metrics relate to one another, and whether teams from the Eastern and Western Conferences differ in their overall performance.
+
+Using real-style NBA data from all 30 teams (each team on a separate sheet in a single Excel workbook), your job is to build a reproducible analysis in RMarkdown that loads, cleans, visualizes, and analyzes the data to uncover meaningful patterns.
+
+## Abilities Assessed: 
+Writing reproducible code
+
+Interpreting correlations
+
+Communicating findings in an applied way
+
+
+## Key Findings
+Across all teams, offensive and defensive output were strongly correlated (r = .84, p < .001). In other words, teams and players that performed well offensively tended to also perform well defensively. However, this relationship weakened drastically after controlling for minutes played, suggesting that playing time explains a large portion of the overlap. Put simply, players who play get more opportunity to produce more stats, both offensively and defensively. 
+
+## East vs. West
+Correlation between conference and offensive output was weak and insignificant (r = -.07, p = .07). Correlation between conference and defensive output was weak but significant (r = -.08, p = .04), with teams out West showing slightly higher defensive output on average. Overall, the differences between conferences was minimal. 
+
+## Limitations
+As a basketball fan, I know that there is more to a player's productivity than their statistical output. There are many players who put up "empty stats". In these sorts of analyses, these stats may look impressive, however they may not correlate with winning. Defensive statistical output is a notoriously unreliable indicator of defensive ability for a variety of reasons. For example, a player who attempts many steals may be giving up more points than another player who defends more carefully. 
+
+Please see my work below. 
+
+```{r set and up, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(readxl)
+library(dplyr)
+library(janitor)
+library(stringr)
+library(tidyr)
+library(ggplot2)
+library(tidyverse)
+library(Hmisc)
+library(skimr)
+library(ggcorrplot)
+library(GGally)
+library(ppcor)
+
+all_teams <- file.path("NBA Team Total Data 2024-2025.xlsx")
+team_sheets <- excel_sheets(all_teams)
+
+thunder_data <- read_excel("NBA Team Total Data 2024-2025.xlsx", sheet = "Thunder")
+
+thunder <- thunder_data %>%
+  mutate(
+    won_award = ifelse(!is.na(Awards) & trimws(Awards) != "", 1, 0),
+    team_name = "Thunder",
+    pra = PTS + TRB + AST, 
+    stocks = STL + BLK
+  )
+
+team_data <- function(team_name) {
+  read_excel(all_teams, sheet = team_name) |>
+    mutate(
+    team_name = team_name, 
+    won_award = ifelse(!is.na(Awards) & trimws(Awards) != "", 1, 0),
+    pra = PTS + TRB + AST, 
+    stocks = STL + BLK
+    )
+}
+
+team_list <- lapply(team_sheets, team_data)
+nba_data <- bind_rows(team_list)
+
+conferences <- read_excel("Team Conferences.xlsx") %>%
+  rename(
+    team_name = Team,
+    conference = Conference
+    )
+    
+nba <- nba_data %>%
+  left_join(conferences, by = "team_name") %>%
+  mutate(
+    east_binary = ifelse(conference == "East", 1, 0)
+  )
+
+```
+
+```{r visualizations}
+ggplot(nba, aes(x = pra, y = stocks, color = conference)) +
+  geom_point(size = 3, alpha = 0.8) +
+  geom_smooth(method = "lm", se = FALSE, linetype = "dashed") +
+  labs(
+    title = "Relationship Between PRA and STOCKS by Conference",
+    subtitle = "Each point represents a team's combined offensive (PRA) and defensive (STOCKS) output",
+    x = "PRA (Points + Rebounds + Assists)",
+    y = "STOCKS (Steals + Blocks)",
+    color = "Conference"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "right"
+  )
+
+# Let's create another variable that captures combined PRA + STOCKS. 
+nba <- nba %>%
+  mutate(
+    total_stat_output = pra + stocks
+  )
+# Do players from the West or East conferences produce more total statistical output? Do East vs. West award winners differ? 
+
+ggplot(nba, aes(x = conference, y = total_stat_output, fill = factor(won_award))) +
+  geom_boxplot(alpha = 0.7, outlier.shape = 21) +
+  labs(
+    title = "Total Stat Output by Conference and Award Status",
+    subtitle = "Comparing East vs. West Players by Award Status",
+    x = "Conference",
+    y = "Total Stat Output (PRA + STOCKS)",
+    fill = "Won Award\n(0 = No, 1 = Yes)"
+  ) +
+  scale_fill_manual(values = c("0" = "gray70", "1" = "goldenrod")) +
+  theme_minimal(base_size = 13) +
+  theme(plot.title = element_text(face = "bold"))
+
+```
+
+
+```{r point-biserial}
+cat("\nConference (East=1, West=0) ~ PRA\n")
+pb_pra <- cor.test(nba$east_binary, nba$pra)
+print(pb_pra)
+
+
+cat("\nConference (East=1, West=0) ~ STOCKS\n")
+pb_stocks <- cor.test(nba$east_binary, nba$stocks)
+print(pb_stocks)
+```
+ 
+ r = -0.071, p =.069. Conference's correlation with PRA is weak and insignificant. 
+ 
+ r = -0.082, p =.037. Conference's correlation with STOCKS is weak, but it is significant. West teams have slightly higher STOCKS. 
+ 
+```{r correlation matrix}
+corr_data <- nba[, c("Age", "pra", "stocks")]
+corr_matrix <- cor(corr_data, use = "complete.obs", method = "pearson")
+print(round(corr_matrix, 3))
+
+ggcorrplot(
+  corr_matrix,
+  lab = TRUE,           # add r values
+  type = "lower",       # show lower triangle
+  lab_size = 4,
+  colors = c("red", "white", "blue"),
+  title = "Correlation Matrix: Age, PRA, and STOCKS"
+) +
+  theme_minimal(base_size = 13)
+```
+
+Age is very weakly correlated with both offensive or defensive output. 
+STOCKS and PRA are highly correlated with one another. This is likely related to multiple other factors, such as minutes played. More productive players get more playing time. Let's control for this. 
+
+```{r correlations with controls}
+zero_r <- cor(nba$pra, nba$stocks, use = "complete.obs")
+cat("\nZero-order correlation (PRA ~ STOCKS): r =", round(zero_r, 3), "\n")
+
+pc <- pcor.test(nba$pra, nba$stocks, nba$MP, method = "pearson")
+print(pc)
+
+cat("\nPartial correlation (PRA ~ STOCKS | MP): r =", round(pc$estimate, 3),
+    "| p =", round(pc$p.value, 3), "\n")
+```
+
+The zero-order correlation (r=0.84) shows a very strong association between offensive and defensive output. However, after controlling for minutes played, the relationship drops to a very weak (r=.079) but still significant correlation (p=.04). 

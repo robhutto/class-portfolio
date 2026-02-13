@@ -1,0 +1,33 @@
+{
+    "id": "111F0258",
+    "path": "~/rhutto-portfolio/04-nba-analytics.qmd",
+    "project_path": "04-nba-analytics.qmd",
+    "type": "quarto_markdown",
+    "hash": "0",
+    "contents": "",
+    "dirty": false,
+    "created": 1770953442797.0,
+    "source_on_save": false,
+    "relative_order": 5,
+    "properties": {
+        "rmdVisualMode": "false",
+        "rmdVisualWrapConfigured": "true",
+        "tempName": "Untitled1",
+        "source_window_id": "",
+        "Source": "Source",
+        "docOutlineVisible": "1",
+        "rmdVisualCollapsedChunks": "",
+        "cursorPosition": "224,15",
+        "scrollLine": "196",
+        "rmdVisualModeLocation": "765:10",
+        "docOutlineSize": "90"
+    },
+    "folds": "",
+    "lastKnownWriteTime": 1770955784,
+    "encoding": "UTF-8",
+    "collab_server": "",
+    "source_window": "",
+    "last_content_update": 1770955784753,
+    "read_only": false,
+    "read_only_alternatives": []
+}

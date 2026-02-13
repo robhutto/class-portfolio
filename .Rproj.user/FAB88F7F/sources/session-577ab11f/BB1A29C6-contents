@@ -1,0 +1,150 @@
+# Florida County Crime Rates
+
+## Introduction
+The Florida Police Department (FPD) has hired you as their new Data Analyst. Your mission: uncover what socioeconomic factors are most strongly associated with rising crime rates across Florida counties.
+
+Using county-level data, you’ll conduct a reproducible R Markdown analysis to identify which variables best predict crime. The FPD is particularly interested in whether income, education, or urbanization play the largest role in explaining differences in crime rates.
+
+Your analysis will help inform statewide prevention strategies, resource allocation, and community outreach efforts.
+
+## Abilities Assessed:
+Clean and prepare data for analysis
+
+Compute and interpret correlations
+
+Build and compare multiple regression models
+
+Communicate findings to a non-technical audience
+
+## Findings
+The best model I discovered for predicting crime rates was a simple linear regression using urban population percentage as the sole predictor, since urban population percentage emerged as the most influential factor. The model explains about 46% of the variance in crime rates across Florida counties. This suggests that the police department should increase its focus of resources and attention to urban centers. 
+
+## Limitation
+A limitation of these analyses is that there are many other variables that may relate to crime rates that are not captured in my dataset. For example, higher population densities, unemployment rates, and ethnicity splits may contribute to crime rates. 
+
+```{r setting up, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+  library(readxl)
+  library(dplyr)
+  library(tidyverse)
+  library(janitor)
+  library(skimr)
+  library(stringr)
+  library(knitr)
+  library(mosaic)
+  library(Hmisc)
+  library(ggcorrplot)
+```
+
+```{r loading and preparing data}
+Florida_County_Crime_Rates <- read_excel("Florida County Crime Rates.xlsx")
+View(Florida_County_Crime_Rates)
+
+florida_data <- Florida_County_Crime_Rates %>%
+  rename(
+    Crime = C,
+    Income = I,
+    HighSchoolGrad = HS, 
+    UrbanPop = U
+  )
+
+florida_data <- florida_data %>%
+  mutate(County = str_to_title(County))
+```
+
+```{r exploratory analysis}
+# Descriptives
+favstats(florida_data$Income)
+Income_Range = max(florida_data$Income) - min(florida_data$Income)
+
+favstats(florida_data$Crime)
+Crime_Range = max(florida_data$Crime) - min(florida_data$Crime)
+
+favstats(florida_data$HighSchoolGrad)
+Grad_Range = max(florida_data$HighSchoolGrad) - min(florida_data$HighSchoolGrad)
+
+favstats(florida_data$UrbanPop)
+UrbanPop_Range = max(florida_data$UrbanPop) - min(florida_data$UrbanPop)
+```
+
+```{r visuals1}
+ggplot(florida_data, aes(x = HighSchoolGrad, y = Crime)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE, color = "black", linetype="dashed") +
+  labs(
+    title = "Crime Rate by High School Graduation Rate",
+    x = "High School Graduation Rate (%)",
+    y = "Crime Rate (per 1,000 residents)"
+  ) +
+  theme_minimal()
+```
+
+Strangely, high school graduation rate appears to be positively correlated with crime rate. The higher the graduation rate, the higher the crime rate in that county. 
+
+```{r visuals2}
+ggplot(florida_data, aes(x = Income, y = Crime)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE, color = "black", linetype="dashed") +
+  labs(
+    title = "Crime Rate by Income",
+    x = "Median Income (in thousands)",
+    y = "Crime Rate (per 1,000 residents)"
+  ) +
+  theme_minimal()
+```
+
+Similarly, income appears to be positively correlated with crime rate. More income, more crime in that county. A bit counterintuitive. Let's look at the correlations between each of these variables to see if there's more to the picture.
+
+```{r correlations}
+florida_variables <- florida_data %>%
+  dplyr::select(Crime, Income, HighSchoolGrad, UrbanPop)
+
+cor_matrix <- rcorr(as.matrix(florida_variables))
+cor_matrix
+
+ggcorrplot(
+  cor_matrix$r,
+  type="lower",
+  lab = TRUE
+)
+```
+
+The variable that shows the strongest relationship with Crime is Urban Population. 
+All relationships in this matrix are positive and significant. The weakest relationships are still moderate, such as Crime-Income and Crime- HighSchoolGrad. Most correlations are strong, including Crime-UrbanPop, Income-HighSchoolGrad, Income-UrbanPop, HighSchoolGrad-UrbanPop. 
+
+```{r regression models}
+model1 <- lm(Crime ~ UrbanPop, data = florida_data)
+model2 <- lm(Crime ~ UrbanPop + HighSchoolGrad, data = florida_data)
+model3 <- lm(Crime ~ UrbanPop + Income, data = florida_data)
+model4 <- lm(Crime ~ UrbanPop + Income + HighSchoolGrad, data = florida_data)
+model5 <- lm(Crime ~ Income + HighSchoolGrad, data = florida_data)
+summary(model1)
+summary(model2)
+summary(model3)
+summary(model4)
+summary(model5)
+
+model_comparison <- tibble(
+  Model = c("Model 1: UrbanPop",
+            "Model 2: UrbanPop + HighSchoolGrad",
+            "Model 3: UrbanPop + Income",
+            "Model 4: UrbanPop + Income + HighSchoolGrad",
+            "Model 5: Income + HighSchoolGrad"),
+  R2 = c(summary(model1)$r.squared,
+         summary(model2)$r.squared,
+         summary(model3)$r.squared,
+         summary(model4)$r.squared,
+         summary(model5)$r.squared),
+  Adj_R2 = c(summary(model1)$adj.r.squared,
+             summary(model2)$adj.r.squared,
+             summary(model3)$adj.r.squared,
+             summary(model4)$adj.r.squared,
+             summary(model5)$adj.r.squared),
+  AIC = c(AIC(model1), AIC(model2), AIC(model3), AIC(model4), AIC(model5))
+)
+
+model_comparison
+```
+
+Given that UrbanPop has the strongest relationship with Crime, it makes sense that the models that include UrbanPop are the best at predicting crime. Model5 does not include UrbanPop, thus it has the lowest adjusted R^2. The model with the highest adjuisted R^2 is model2 (.455), which uses UrbanPop and HighSchoolGrad, however it is hardly better than model1 (.451), which only includes UrbanPop. Therefore, with both simplicity and accuracy in mind, model1 is likely the best. 
+

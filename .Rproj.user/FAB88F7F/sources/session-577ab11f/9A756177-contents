@@ -1,0 +1,11 @@
+# Welcome to My Portfolio {.unnumbered}
+
+This is the face of a competent RStudio user.
+
+![](IMG_3749.jpg){width="65%"}
+
+This book includes all of the homework assignments I completed over the Fall 2025 semester for the Reproducible Psyc Research course, led by the wise, Christian Martinez. Each chapter is a separate assignment. This work was completed en route for an M.S. in Psychological Research through the City University of New York -- Brooklyn College.
+
+::: callout-note
+This portfolio has been migrated from Bookdown to Quarto Book format as part of advanced reproducible research training.
+:::

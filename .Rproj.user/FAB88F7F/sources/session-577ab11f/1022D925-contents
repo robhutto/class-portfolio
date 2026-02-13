@@ -1,0 +1,104 @@
+# Streaming Analytics
+
+## Introduction
+The company wants to know if certain platforms (like Netflix, Hulu, Disney+, or Amazon) appeal more to specific age demographics. These analyses will help guide targeted marketing, promotional strategies, and content investment decisions that align with audience preferences.
+
+## Abilities Assessed: 
+Clean, summarize, and interpret categorical data
+
+Build and interpret contingency tables
+
+Perform a Chi-Square test of independence
+
+Visualize categorical data using stacked and clustered bar charts
+
+Interpret observed, expected, and residual values to identify key drivers of association
+
+Calculate contributions and visualize them with a heatmap
+
+Assess effect size using Cramer’s V
+
+Communicate statistical findings clearly in plain language
+
+
+```{r set her up, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(readxl)
+library(ggplot2)
+library(tidyverse)
+library(dplyr)
+library(skimr)
+library(ggthemes)
+library(rcompanion)
+
+streaming_analytics <- read_excel("Streaming Services and Age.xlsx")
+skim(streaming_analytics)
+```
+
+```{r Data Prep}
+streaming_analytics %>%
+  count(AgeCat)
+
+streaming_analytics %>%
+  count(Platform)
+
+contingency<- table(streaming_analytics$AgeCat, streaming_analytics$Platform)
+contingency
+```
+
+```{r Visualization}
+ggplot(streaming_analytics, aes(x = AgeCat, fill = Platform)) +
+  geom_bar(position = "fill") +
+  labs(
+    title = "Platform Preference by Age Group (proportion)", 
+    x = "Age Group",
+    y = "Percentage of Respondents",
+    fill = "Streaming Platform"
+  )+
+  ggthemes::theme_fivethirtyeight()
+
+ggplot(streaming_analytics, aes(x = Platform, fill = AgeCat)) +
+  geom_bar()+
+  labs(
+    title = "Platform Counts by Age Group",
+    x = "Platform",
+    y = "Count of Respondents",
+    fill = "Age Group"
+  ) +
+  ggthemes::theme_economist()
+```
+
+```{r Chi-Square Test}
+contingency <- xtabs(~ AgeCat + Platform, data = streaming_analytics)
+
+chi_result <- chisq.test(contingency)
+chi_result
+
+chi_result$observed
+chi_result$expected
+chi_result$residuals
+```
+
+The observed and expected frequency tables show clear differences in platform preferences across age groups. Respondents aged 41+ are significantly more likely to prefer Amazon than expected, and less likely to prefer Netflix and Hulu. Respondents aged 18-25 are less likely to prefer Amazon and moderately more likely to prefer Hulu and Netflix than expected. Respondents aged 26-40 were moderately less likely to prefer Amazon and preferred Disney ever so slightly more than expected. 
+
+```{r Contributions}
+contributions <- chi_result$residuals^2
+
+contrib_percent <- contributions / sum(contributions)*100
+
+contributions
+contrib_percent
+
+```
+
+The cell that contributed the most by far was 41+ preferring Amazon (36%), followed by 18-25 year old's preference against Amazon (16%). The 26-40 age group did not contribute much to the test result, suggesting their platform preferences are similar to the expected pattern distribution. Overall, platform choice differs most at the youngest and oldest group, especially with their use of Amazon.
+
+```{r effect size}
+cramers_v <- cramerV(contingency)
+cramers_v
+```
+Cramer’s V = 0.34, which indicates a moderate strength association between age group and streaming platform preference. This suggests that while platform preferences vary by age, age is not the only factor influencing platform choice.
+
+## Interpretation
+
+The Chi-Square test showed a statistically significant relationship between age group and streaming platform preference, χ²(8, N = 300) = 68.04, p < .001. The largest contributions came from the 41+ and 18-25 Amazon cells, with 41+'s preferring Amazon much more than expected and 18-25s preferring Amazon much less than expected. The 26-40 age group showed preferences close to the overall sample pattern, thus contributing very little to the Chi-Square test statistic. The overall association between age group and platform preference was moderate in strength (Cramer's V = 0.34), which means there are other factors outside of age that determine streaming platform preferences. These results may be useful in deciding marketing strategies to use, as well as what types of ads may be most effective depending on the platform. For example, Amazon's ads should target 41+ year olds over 18-25 year olds. 

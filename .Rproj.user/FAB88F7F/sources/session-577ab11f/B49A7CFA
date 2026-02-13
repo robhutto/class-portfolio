@@ -1,0 +1,33 @@
+{
+    "id": "B49A7CFA",
+    "path": "~/rhutto-portfolio/02-law-firm-analysis.qmd",
+    "project_path": "02-law-firm-analysis.qmd",
+    "type": "quarto_markdown",
+    "hash": "0",
+    "contents": "",
+    "dirty": false,
+    "created": 1770949947564.0,
+    "source_on_save": false,
+    "relative_order": 3,
+    "properties": {
+        "rmdVisualMode": "false",
+        "rmdVisualWrapConfigured": "true",
+        "tempName": "Untitled1",
+        "source_window_id": "",
+        "Source": "Source",
+        "docOutlineVisible": "1",
+        "rmdVisualCollapsedChunks": "",
+        "cursorPosition": "224,0",
+        "scrollLine": "196",
+        "rmdVisualModeLocation": "838:616.6666870117188",
+        "docOutlineSize": "90"
+    },
+    "folds": "",
+    "lastKnownWriteTime": 1770952710,
+    "encoding": "UTF-8",
+    "collab_server": "",
+    "source_window": "",
+    "last_content_update": 1770952710698,
+    "read_only": false,
+    "read_only_alternatives": []
+}

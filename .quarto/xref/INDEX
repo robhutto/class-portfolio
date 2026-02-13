@@ -1,0 +1,29 @@
+{
+  "index.qmd": {
+    "index.html": "d2e45951"
+  },
+  "01-rmarkdown-report.qmd": {
+    "01-rmarkdown-report.html": "cb14c1b4"
+  },
+  "02-law-firm-analysis.qmd": {
+    "02-law-firm-analysis.html": "d026de02"
+  },
+  "03-midterm.qmd": {
+    "03-midterm.html": "07899889"
+  },
+  "04-nba-analytics.qmd": {
+    "04-nba-analytics.html": "18531980"
+  },
+  "05-florida-crime-rates.qmd": {
+    "05-florida-crime-rates.html": "f3481460"
+  },
+  "06-streaming-analytics.qmd": {
+    "06-streaming-analytics.html": "e97b6129"
+  },
+  "07-wage-analytics.qmd": {
+    "07-wage-analytics.html": "bd1b7ca3"
+  },
+  "08-reflection.qmd": {
+    "08-reflection.html": "f0dc4438"
+  }
+}

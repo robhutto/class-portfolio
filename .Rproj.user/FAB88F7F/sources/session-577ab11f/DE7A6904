@@ -1,0 +1,32 @@
+{
+    "id": "DE7A6904",
+    "path": "~/rhutto-portfolio/07-wage-analytics.qmd",
+    "project_path": "07-wage-analytics.qmd",
+    "type": "quarto_markdown",
+    "hash": "0",
+    "contents": "",
+    "dirty": false,
+    "created": 1770954746543.0,
+    "source_on_save": false,
+    "relative_order": 8,
+    "properties": {
+        "rmdVisualMode": "true",
+        "rmdVisualWrapConfigured": "true",
+        "tempName": "Untitled1",
+        "source_window_id": "",
+        "Source": "Source",
+        "docOutlineVisible": "1",
+        "rmdVisualCollapsedChunks": "",
+        "cursorPosition": "237,15",
+        "scrollLine": "215",
+        "rmdVisualModeLocation": "6086:3937.77783203125"
+    },
+    "folds": "",
+    "lastKnownWriteTime": 1770955132,
+    "encoding": "UTF-8",
+    "collab_server": "",
+    "source_window": "",
+    "last_content_update": 1770955132484,
+    "read_only": false,
+    "read_only_alternatives": []
+}

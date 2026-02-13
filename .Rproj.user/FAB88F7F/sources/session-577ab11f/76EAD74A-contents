@@ -1,0 +1,18 @@
+# Reflection
+
+Over the course of the semester, I've gained a lot of confidence using RStudio for data science projects. 
+
+I came into this class with limited, chaotic experiences using RStudio for my independent research. I sloppily copied and pasted large chunks of code given to me by AI and had minimal understanding of what was happening. I had hundreds of lines of code in an R script, and there was no way for me to tell what code did what. 
+
+Now, I can confidently download, clean, and prepare data from multiple sources; conduct a multitude of statistical analyses (e.g., t-tests, ANOVAs, regressions); and visualize data using tables and graphs. 
+
+I am able to do these things in a way that is legible for others evaluating my work, and I am able to see and understand other people's processes in RStudio. 
+
+The most important skill I've improved upon is, broadly, being able to identify and communicate stories hidden in datasets. 
+
+The most challenging aspect of this class has been setting expectations around assignments. Some tasks seem easy, but you never know when a simple roadblock will add hours to your coding session. 
+
+::: {.callout-tip}
+## Advice for Future Students
+Don't underestimate seemingly simple tasks. Budget extra time for troubleshooting. What looks like a 30-minute assignment can easily become a multiple-hour debugging session, even with the help of AI. That's part of the learning process.
+:::

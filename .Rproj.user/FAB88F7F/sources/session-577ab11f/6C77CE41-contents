@@ -1,0 +1,181 @@
+# Wage Analytics
+
+## Introduction
+The Wage Analytics Division (WAD) has hired you as their new Data Scientist.
+Your mission: determine whether demographic and employment characteristics can be used to predict whether a worker earns a high or low wage.
+
+Using the Wage dataset from the ISLR package, you will create a binary wage category, explore statistical relationships between variables, and build a logistic regression model capable of predicting wage level using demographic, job, and health-related information.
+
+Your analysis will help the company understand which characteristics are associated with higher earnings and evaluate how well a predictive model performs on unseen data.
+
+## Abilities Assessed:
+
+Clean and prepare mixed-type real-world data
+
+Create a binary outcome variable
+
+Conduct t-tests, ANOVA, and Chi-Square tests
+
+Perform a train/test split
+
+Build and interpret a logistic regression model
+
+Evaluate classifier performance using confusion matrices, sensitivity/specificity, and ROC/AUC
+
+Communicate statistical findings in clear, professional language
+
+```{r set him up, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(rcompanion)
+library(ISLR)
+library(dplyr)
+library(stringr)
+library(janitor)
+library(caTools)
+library(pROC)
+library(skimr)
+library(car)
+library(pscl)
+library(caret)
+
+data("Wage", package = "ISLR")
+
+wage_data <- Wage
+  
+wage_median <- median(wage_data$wage, na.rm = TRUE)
+
+wage_data <- wage_data %>%
+  mutate(
+    wage_category = case_when(
+      wage > wage_median ~ "High",
+      wage < wage_median ~ "Low"
+    ),
+    wage_category = factor(wage_category, levels = c("Low", "High"))
+  )
+
+wage_data <- wage_data %>%
+  filter(!is.na(wage_category))
+#Exactly median wages are excluded. 
+
+table(wage_data$wage_category)
+```
+
+## Data Cleaning
+```{r data cleaning}
+table(wage_data$race)
+table(wage_data$education)
+table(wage_data$maritl)
+table(wage_data$region)
+table(wage_data$health)
+table(wage_data$health_ins)
+table(wage_data$jobclass)
+
+clean_levels <- function(x) {
+  factor(trimws(sub("^[0-9]+\\.\\s*", "", as.character(x))))
+}
+
+wage_data <- wage_data %>%
+  mutate(
+    race       = clean_levels(race),
+    education  = clean_levels(education),
+    maritl     = clean_levels(maritl),
+    region     = clean_levels(region),
+    health     = clean_levels(health),
+    health_ins = clean_levels(health_ins),
+    jobclass   = clean_levels(jobclass)
+  )
+```
+
+
+## T Test
+```{r t test}
+age_summary <- wage_data %>%
+  group_by(wage_category) %>%
+  dplyr::summarize(
+    mean_age = mean(age, na.rm = TRUE),
+    sd_age = sd(age, na.rm = TRUE),
+    n = n()
+  )
+print(age_summary)
+age_ttest <- t.test(age ~ wage_category, data = wage_data)
+age_ttest
+```
+
+Low wage earners (M = 40.0, SD = 12.7) were significantly younger than high wage earners (M = 44.7, SD = 9.8), t(2724.7) = -11.14, p<.001. Unsurprisingly, individuals who are high wage earners are typically older.  
+
+
+## ANOVA
+```{r ANOVA}
+table(wage_data$jobclass)
+anova_jobclass <- aov(wage ~ jobclass, data = wage_data)
+summary(anova_jobclass)
+anova_jobclass
+```
+
+Our one-way ANOVA examined differences in wages between job classes. There was a significant effect of job class on wage, F(1,2928) = 134.2, p<.001, indicating that Information workers earned significantly higher wages than Industrial workers.
+
+## Chi-Sq
+```{r Chi-Sq test}
+wage_maritl_table <- table(wage_data$wage_category, wage_data$maritl)
+wage_maritl_table
+
+chisq_maritl <- chisq.test(wage_maritl_table)
+chisq_maritl
+
+cv_maritl <- cramerV(wage_maritl_table)
+cv_maritl
+```
+
+Our Chi-Square test of independence examined the relationship between wage category (High vs. Low) and marital status. The association was significant, χ²(4,N=2950) = 225.33, p<.001, with a moderate effect size (Cramer's V = .28). Married individuals are more likely to be high earners, whereas those who have never been married were more likely to be low earners. In context of our ANOVA analysis, this makes sense, since we can assume younger people are less likely to be married than older people. 
+
+
+## Logistic Regression Model
+```{r logistic regression}
+set.seed(69)
+split_flag <- sample.split(wage_data$wage_category, SplitRatio = 0.7)
+train_data <- subset(wage_data, split_flag == TRUE)
+test_data  <- subset(wage_data, split_flag == FALSE)
+
+table(train_data$wage_category)
+table(test_data$wage_category)
+
+wage_model <- glm(wage_category ~ age + education + jobclass + maritl + health + health_ins + race,
+                  family = "binomial", data = train_data)
+
+summary(wage_model)
+exp(coef(wage_model))
+```
+
+A logistic regression was conducted to predict wage category (High vs. Low) using age, education, job class, marital status, health status, health-insurance coverage, and race. The model revealed that education was the strongest predictor of wage category, followed by health insurance, marital status, and age. Job class and race did not contribute any significant predictive value to the model. Nothing really surprising stands out. 
+
+
+## Model Evaluation
+```{r model eval}
+pR2(wage_model)["McFadden"]
+
+varImp(wage_model) %>% arrange(desc(Overall))
+
+vif(wage_model)
+
+test_data$pred_prob  <- predict(wage_model, newdata = test_data, type = "response")
+test_data$pred_class <- ifelse(test_data$pred_prob > 0.5, "High", "Low") %>% as.factor()
+
+conf_matrix <- confusionMatrix(test_data$pred_class, test_data$wage_category, positive = "High")
+conf_matrix
+```
+
+The logistic regression model accurately classified 70% of wage earners in the test set, which seems to suggest that it is a good, but far from perfect model. 
+The model's accuracy (0.70) was significantly greater than the No-Information Rate (0.51; p<.001), meaning that using the model is better at predicting wage category than randomly guessing. 
+
+## Final Summary
+The analyses here examine whether we can predict wage category (High vs. Low) based off of age, education, job class, marital status, health status, health-insurance coverage, and race. Overall, the answer is yes. 
+
+Our logistic regression model had an accuracy of 70%, meaning it classified respondents' wage category correctly 70% of the time based off of their responses to the variables included in the model. The model’s accuracy significantly exceeded the No-Information Rate (p<.001), confirming that it generalizes meaningfully better than random guessing or always predicting the majority class.
+
+While the overall model has good predictive value, not all of the variables contributed meaningfully. For example, no information related to race (White vs. Black vs. Asian vs. Other) or job class (Information vs. Industrial) provided statistically significant predictive value. 
+
+On the opposite end, education was the most important variable, followed by health insurance (yes vs. no), marital status, and age. In particular, having an Advanced Degree was the most telling piece of information within the model, followed by having health insurance, having a bachelor's degree as your highest level of education, and having some college education. 
+
+Sensitivity (≈0.69) and specificity (≈0.71) were nearly equal, suggesting that the model predicts high and low wage earners with similar accuracy. The slightly higher specificity indicates that it performs marginally better at identifying low earners than high earners, though the difference is small.
+
+If I were to repeat this analysis with the exact same dataset, I would simply remove the non-significant predictors (race and job class). If I could improve the dataset, I would add variables related to geographic region, urban vs. suburban vs. rural, parent education, immigrant status, and more.  

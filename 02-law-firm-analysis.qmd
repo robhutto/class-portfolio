@@ -1,0 +1,224 @@
+# Law Firm Analysis
+
+## Introduction
+
+I am a very impressive and smart data scientist working for an extremely prestigious law firm. The law firm specializes in fighting parking and camera tickets. I was hired to uncover hidden patterns in NYC violation data. My firm asked me to explore the following three questions. 1. Do certain agencies issue higher payments? 2. Do drivers from different states (NY, NJ, CT) pay more? 3. Do certain counties tend to have higher payment amounts?
+
+## Abilities Assessed: Data acquisition
+
+Data cleaning and transformation
+
+Exploratory data analysis
+
+Statistical modeling
+
+Interpreting results
+
+Applied decision-making
+
+Reproducible reporting
+
+## Assignment
+
+::: callout-note
+Here is the dataset we use: https://data.cityofnewyork.us/City-Government/Open-Parking-and-Camera-Violations/nc67-uf89/about_data
+:::
+
+```{r load-and-clean}
+#| label: load-and-clean 
+library(tidyverse)
+library(httr)
+library(jsonlite)
+library(mosaic)
+library(supernova)
+library(forcats)
+endpoint <- "https://data.cityofnewyork.us/resource/nc67-uf89.json"
+
+resp <- GET(endpoint, query = list(
+  "$limit" = 99999,
+  "$order" = "issue_date DESC"
+))
+
+camera <- fromJSON(content(resp, as = "text"), flatten = TRUE)
+
+camera<- camera %>%
+  mutate(across(
+    c("fine_amount", "interest_amount", "reduction_amount", "payment_amount", "amount_due"),
+    ~as.numeric(.)
+  ))
+
+camera <- camera %>%
+  mutate(
+    agency = as.factor(issuing_agency),
+    plate_state = toupper(state),
+    county_raw = county
+  )
+```
+
+## Do certain agencies issue higher payments?
+
+Sum of Squares How much variance is explained is represented by 874,511/627,340,303, which is an extremely small portion.
+
+F value and p-value (Is it statistically significant?) F value = 15.47, p \< .001. The difference in mean payment amounts across agencies is statistically significant.
+
+PRE (What proportion of variance is explained?) Agency only accounts for about 0.1% of the total variance in payment amount.
+
+::: callout-important
+While the difference is statistically significant, it is extremely small in magnitude. The typical payment amount varies across agencies, but not by a large amount. I would not recommend that the law firm base its marketing strategies on agency, since the differences across agencies are trivial. See analysis below.
+:::
+
+```{r}
+#| label: agency-analysis-prep
+# Many agencies listed have extremely low sample sizes. Let's only analyze agencies with n > 10. 
+camera_agency_filtered <- camera %>%
+  filter(!is.na(agency), !is.na(payment_amount)) %>%
+  group_by(agency) %>%
+  filter(n() > 10) %>%
+  ungroup()
+```
+```{r}
+#| label: fig-agency boxplot
+#| fig-cap: "Payment amounts by issuing agency, ordered by mean payment"
+ggplot(
+  camera_agency_filtered %>%
+    mutate(agency = fct_reorder(agency, payment_amount, .fun = mean)),
+  aes(x = agency, y = payment_amount)
+) +
+  geom_boxplot(outlier.shape = 16, outlier.size = 1) +
+  coord_flip() +
+  theme_minimal() +
+  labs(
+    title = "Payment Amounts by Issuing Agency (Ordered by Mean)",
+    x = "Agency",
+    y = "Payment Amount ($)"
+  ) + 
+  scale_y_continuous(limits = c(0, 300))
+```
+```{r}
+#| label: tbl-agency-stats
+#| tbl-cap: "Descriptive statistics of payment amounts by agency"
+agency_desc <- favstats(payment_amount ~ agency, data = camera_agency_filtered) %>%
+  arrange(desc(mean))
+knitr::kable(agency_desc, caption = "Descriptive statistics of payment amounts by agency")
+```
+```{r}
+#| label: agency-anova
+agency_aov <- aov(payment_amount ~ agency, data = camera_agency_filtered)
+summary(agency_aov)
+supernova(agency_aov)
+```
+
+## Do drivers from different states (NY, NJ, CT) pay more?
+
+Sum of Squares How much variance is explained is represented by 602,716/594,098,896, which is an extremely small portion.
+
+F value and p-value (Is it statistically significant?) F value = 45.48, p \< .001. The difference in mean payment amounts across states is statistically significant.
+
+PRE (What proportion of variance is explained?) State only accounts for about 0.1% of the total variance in payment amount.
+
+::: callout-important
+Similarly, the difference is statistically significant, but small in magnitude. Payment amount does vary across states, primarily since the mean Connecticut payment is about \$20 less than those in New York or New Jersey. However, this may not be very meaningful, since the median is the same across all three states. See analysis below.
+:::
+
+```{r}
+#| label: state-analysis-prep
+camera_states <- camera %>%
+  filter(state %in% c("NY", "NJ", "CT"), !is.na(payment_amount))
+```
+```{r}
+#| label: fig-state-boxplot
+#| fig-cap: "Payment amounts by driver state (NY vs NJ vs CT)"
+ggplot(camera_states, aes(x = state, y = payment_amount)) +
+  geom_boxplot(outlier.shape = 16, outlier.size = 1) +
+  theme_minimal() +
+  labs(
+    title = "Payment Amounts by Driver State (NY vs NJ vs CT)",
+    x = "Driver State",
+    y = "Payment Amount ($)"
+  ) +
+  scale_y_continuous(limits = c(0, 300))
+```
+```{r}
+#| label: tbl-state-stats
+#| tbl-cap: "Descriptive statistics of payment amounts by driver state"
+state_desc <- favstats(payment_amount ~ state, data = camera_states) %>%
+  arrange(desc(mean))
+knitr::kable(state_desc, caption = "Descriptive statistics of payment amounts by state")
+```
+```{r}
+#| label: state-anova
+state_aov <- aov(payment_amount ~ state, data = camera_states)
+summary(state_aov)
+state_sn <- supernova(state_aov)
+state_sn
+TukeyHSD(state_aov)
+```
+
+## Do certain counties tend to have higher payment amounts?
+
+Sum of Squares How much variance is explained is represented by 6,702,478/420,413,471, which is a small portion, but more relevant than the previous analyses.
+
+F value and p-value (Is it statistically significant?) F value = 233.35, p \< .001. The difference in mean payment amounts across counties is statistically significant.
+
+PRE (What proportion of variance is explained?) County accounts for about 1.6% of the total variance in payment amount.
+
+::: callout-important
+The difference is statistically significant and small in magnitude; however, relative to state and agency, county accounts for the most variance by far. A \$30-\$40 difference in mean payment across counties may represent meaningful differences in how violations are enforced. The law firm may want to increase their marketing presence in Richmond and Kings counties, since their higher payments may motivate people to contest their fines. See analysis below.
+:::
+
+```{r}
+#| label: county-analysis-prep
+clean_county <- function(x) {
+  x_up <- toupper(trimws(x))
+  dplyr::case_when(
+    x_up %in% c("K", "BK", "KING", "KINGS")             ~ "Kings County",
+    x_up %in% c("Q", "QN", "QNS", "QUEEN", "QUEENS")    ~ "Queens County",
+    x_up %in% c("BX", "BRONX")                          ~ "Bronx County",
+    x_up %in% c("NY", "MN", "MANHATTAN", "NEW YORK")    ~ "New York County",
+    x_up %in% c("R", "ST", "RICH", "RICHMOND")          ~ "Richmond County",
+    TRUE ~ NA_character_
+  )
+}
+
+camera_county <- camera %>%
+  mutate(county_clean = clean_county(county)) %>%
+  filter(!is.na(county_clean))
+```
+```{r}
+#| label: fig-county-boxplot
+#| fig-cap: "Payment amounts by county, ordered by mean payment"
+ggplot(
+  camera_county %>%
+    mutate(county_clean = fct_reorder(county_clean, payment_amount, .fun = mean)),
+  aes(x = county_clean, y = payment_amount)
+) +
+  geom_boxplot(outlier.shape = 16, outlier.size = 1) +
+  coord_flip() +
+  theme_minimal() +
+  labs(
+    title = "Payment Amounts by County (Ordered by Mean)",
+    x = "County",
+    y = "Payment Amount ($)"
+  ) +
+  scale_y_continuous(limits = c(0, 200))
+```
+```{r}
+#| label: tbl-county-stats
+#| tbl-cap: "Descriptive statistics of payment amounts by county"
+county_desc <- favstats(payment_amount ~ county_clean, data = camera_county) %>%
+  arrange(desc(mean))
+knitr::kable(county_desc, caption = "Descriptive statistics of payment amounts by county")
+```
+```{r}
+#| label: county-anova
+county_aov <- aov(payment_amount ~ county_clean, data = camera_county)
+summary(county_aov)
+county_sn <- supernova(county_aov)
+county_sn
+```
+
+::: callout-important
+## Conclusion:
+
+Among the three variables analyzed, the firm should prioritize county in its marketing efforts. All three variables predicted differences in payment amount, however the differences predicted by state and agency were not large enough to warrant a change in marketing strategies. While the difference in pay amount predicted by county were still modest, they were relatively large compared to the other variables analyzed. If the firm is going to change their marketing strategies due to one of these variables, it should be county.
+:::
